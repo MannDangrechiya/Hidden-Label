@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ErrorState, StatusChip, Table } from "@thl/ui";
 import { formatINR, moneyFromRupees } from "@thl/shared";
-import { fetchOrder } from "../../../../lib/api/orders";
+import { fetchOrder, fulfilledOf } from "../../../../lib/api/orders";
 import { fetchCurrentAdmin, roleAtLeast } from "../../../../lib/api/auth";
 import { BackendError } from "../../../../lib/backend";
 import { bespokeItemsOf, isBespokeStage } from "../../../../lib/bespoke";
@@ -97,7 +97,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           columns={[
             { key: "title", header: "Item", sticky: true, render: (i) => i.title },
             { key: "qty", header: "Qty", render: (i) => i.quantity, align: "right" },
-            { key: "fulfilled", header: "Fulfilled", render: (i) => i.fulfilled_quantity ?? 0, align: "right" },
+            { key: "fulfilled", header: "Fulfilled", render: (i) => fulfilledOf(i), align: "right" },
             { key: "unit", header: "Unit price", render: (i) => formatINR(moneyFromRupees(i.unit_price ?? 0)), align: "right" },
             {
               key: "total",

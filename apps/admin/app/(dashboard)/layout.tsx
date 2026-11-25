@@ -4,7 +4,6 @@ import { MobileAdminNav, Nav } from "../../components/nav";
 import { LogoutButton } from "../../components/logout-button";
 import { requireSessionToken, isUnauthorized } from "../../lib/backend";
 import { fetchCurrentAdmin, isNoRoleAssigned } from "../../lib/api/auth";
-import { clearSessionToken } from "../../lib/session";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   await requireSessionToken();
@@ -14,7 +13,10 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     actor = await fetchCurrentAdmin();
   } catch (error) {
     if (isUnauthorized(error)) {
-      await clearSessionToken();
+      // Redirect only: cookies cannot be modified during a Server Component render (Next.js
+      // throws, which used to crash the whole dashboard into the error boundary right after
+      // login). A stale/expired cookie is simply overwritten on the next successful sign-in;
+      // the authorization boundary is the backend's role check, not this cookie.
       redirect("/login");
     }
 

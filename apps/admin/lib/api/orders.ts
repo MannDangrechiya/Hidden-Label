@@ -53,8 +53,19 @@ export interface OrderItemLine {
   unit_price: number;
   total: number;
   fulfilled_quantity: number | null;
+  /**
+   * Medusa 2.22 keeps the fulfilment counters (fulfilled/shipped/delivered/return_*) on the
+   * versioned `detail` (order_item) record, NOT on the line item itself — the API never puts
+   * them at the top level. The admin actions route reads them from here too.
+   */
+  detail?: { fulfilled_quantity?: number | null } | null;
   /** Bespoke orders carry `{ is_custom, garment_type, custom_measurements }` here. */
   metadata?: Record<string, unknown> | null;
+}
+
+/** Fulfilled quantity wherever Medusa keeps it: line item or versioned detail. */
+export function fulfilledOf(item: OrderItemLine): number {
+  return Number(item.detail?.fulfilled_quantity ?? item.fulfilled_quantity ?? 0);
 }
 
 export interface OrderPayment {

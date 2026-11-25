@@ -100,8 +100,15 @@ export async function POST(
     }
 
     if (action === "fulfill") {
+      // Read the order's CURRENT version item details only — historical version rows keep the
+      // pre-fulfilment counters, so reading them all makes an already-fulfilled item look
+      // pending and lets duplicate fulfilments be queued.
+      const currentVersionRow = (await pg("order")
+        .where({ id: orderId })
+        .first("version")) as { version: number } | undefined;
+      const currentVersion = Number(currentVersionRow?.version ?? 1);
       const items = await pg("order_item")
-        .where({ order_id: orderId })
+        .where({ order_id: orderId, version: currentVersion })
         .whereNull("deleted_at")
         .select("id", "item_id", "quantity", "fulfilled_quantity");
 
