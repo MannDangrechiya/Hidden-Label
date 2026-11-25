@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+import type { Knex } from "knex";
 import { requestMeta, writeAudit } from "../../../../lib/audit";
 import { requireRole } from "../../../../lib/admin-auth";
 import { applyShipmentUpdate, customerStatus, isStale } from "../../../../lib/shipment-status";
@@ -34,10 +35,18 @@ export async function GET(
     { order: { occurred_at: "ASC" } },
   );
 
+  // The detail page links "Order #<display_id>" — resolve the display id alongside the record
+  // so the header doesn't render a blank number.
+  const pg = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as Knex;
+  const orderRow = (await pg("order")
+    .where({ id: shipment.order_id as string })
+    .first("display_id")) as { display_id: number | string } | undefined;
+
   res.setHeader("Cache-Control", "no-store");
   res.json({
     shipment: {
       ...shipment,
+      order_display_id: orderRow?.display_id ?? null,
       status_label: customerStatus(shipment.status),
       stale: isStale(shipment.last_synced_at as unknown as string | null),
     },

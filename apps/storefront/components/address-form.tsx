@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import type { ActionResult } from "@/app/actions/auth";
 import type { StoreAddress } from "@/lib/medusa";
 import { usePincodeLookup } from "@/components/use-pincode-lookup";
+import { useFormValues } from "@/lib/use-form-values";
 
 export interface AddressFormProps {
   action: (formData: FormData) => Promise<ActionResult>;
@@ -18,14 +19,23 @@ export function AddressForm({ action, defaultValues, addressId, onSaved, submitL
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
+  // Controlled values — React 19 resets uncontrolled inputs after a form action, which used to
+  // wipe the address on any validation error.
+  const form = useFormValues({
+    first_name: defaultValues?.first_name ?? "",
+    last_name: defaultValues?.last_name ?? "",
+    phone: defaultValues?.phone ?? "",
+    address_1: defaultValues?.address_1 ?? "",
+    address_2: defaultValues?.address_2 ?? "",
+    landmark:
+      typeof defaultValues?.metadata?.landmark === "string" ? defaultValues.metadata.landmark : "",
+  });
   const pincode = usePincodeLookup({
     postal_code: defaultValues?.postal_code,
     city: defaultValues?.city,
     province: defaultValues?.province,
   });
 
-  const landmark =
-    typeof defaultValues?.metadata?.landmark === "string" ? defaultValues.metadata.landmark : "";
   const addressType = defaultValues?.metadata?.address_type === "work" ? "work" : "home";
 
   function submit(formData: FormData) {
@@ -55,17 +65,18 @@ export function AddressForm({ action, defaultValues, addressId, onSaved, submitL
   return (
     <form action={submit} className="flex flex-col gap-sp-3" noValidate>
       <div className="grid grid-cols-2 gap-sp-3">
-        <Input label="First name" name="first_name" defaultValue={defaultValues?.first_name ?? ""} required error={fields.first_name} />
-        <Input label="Last name" name="last_name" defaultValue={defaultValues?.last_name ?? ""} required error={fields.last_name} />
+        <Input label="First name" name="first_name" required error={fields.first_name} value={form.values.first_name} onChange={(e) => form.set("first_name")(e.target.value)} />
+        <Input label="Last name" name="last_name" required error={fields.last_name} value={form.values.last_name} onChange={(e) => form.set("last_name")(e.target.value)} />
       </div>
       <Input
         label="Phone"
         name="phone"
         type="tel"
-        placeholder="+919876543210"
-        defaultValue={defaultValues?.phone ?? ""}
+        placeholder="9876543210 or +919876543210"
         required
         error={fields.phone}
+        value={form.values.phone}
+        onChange={(e) => form.set("phone")(e.target.value)}
       />
 
       {/* ADR-03: Indian addresses are split into building-level and street-level lines so a
@@ -74,24 +85,27 @@ export function AddressForm({ action, defaultValues, addressId, onSaved, submitL
         label="Flat / House / Office No."
         name="address_1"
         placeholder="Flat 402, Block B"
-        defaultValue={defaultValues?.address_1 ?? ""}
         required
         error={fields.address_1}
+        value={form.values.address_1}
+        onChange={(e) => form.set("address_1")(e.target.value)}
       />
       <Input
         label="Building / Street / Locality"
         name="address_2"
         placeholder="The Orchid Residency, Sindhu Bhavan Road"
-        defaultValue={defaultValues?.address_2 ?? ""}
         required
         error={fields.address_2}
+        value={form.values.address_2}
+        onChange={(e) => form.set("address_2")(e.target.value)}
       />
       <Input
         label="Landmark (optional)"
         name="landmark"
         placeholder="Opposite Taj Skyline"
-        defaultValue={landmark}
         error={fields.landmark}
+        value={form.values.landmark}
+        onChange={(e) => form.set("landmark")(e.target.value)}
       />
 
       <fieldset className="flex flex-col gap-2 border-0 p-0">

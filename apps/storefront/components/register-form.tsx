@@ -3,11 +3,21 @@
 import { Button, Input } from "@thl/ui";
 import { useState, useTransition } from "react";
 import { registerAction } from "@/app/actions/auth";
+import { useFormValues } from "@/lib/use-form-values";
 
 export function RegisterForm() {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
+  // Controlled values: React 19 resets uncontrolled inputs after a form action, which used to
+  // wipe the whole registration form on any validation error.
+  const form = useFormValues({
+    first_name: "",
+    last_name: "",
+    email: "",
+    phone: "",
+    password: "",
+  });
 
   function submit(formData: FormData) {
     setMessage(null);
@@ -24,18 +34,20 @@ export function RegisterForm() {
   return (
     <form action={submit} className="flex flex-col gap-sp-3" noValidate>
       <div className="grid grid-cols-2 gap-sp-3">
-        <Input label="First name" name="first_name" autoComplete="given-name" required error={fields.first_name} />
-        <Input label="Last name" name="last_name" autoComplete="family-name" required error={fields.last_name} />
+        <Input label="First name" name="first_name" autoComplete="given-name" required error={fields.first_name} value={form.values.first_name} onChange={(e) => form.set("first_name")(e.target.value)} />
+        <Input label="Last name" name="last_name" autoComplete="family-name" required error={fields.last_name} value={form.values.last_name} onChange={(e) => form.set("last_name")(e.target.value)} />
       </div>
-      <Input label="Email" name="email" type="email" autoComplete="email" required error={fields.email} />
+      <Input label="Email" name="email" type="email" autoComplete="email" required error={fields.email} value={form.values.email} onChange={(e) => form.set("email")(e.target.value)} />
       <Input
         label="Phone (optional)"
         name="phone"
         type="tel"
-        placeholder="+919876543210"
+        placeholder="9876543210 or +919876543210"
         autoComplete="tel"
         error={fields.phone}
-        hint={fields.phone ? undefined : "E.164 format, e.g. +919876543210."}
+        hint={fields.phone ? undefined : "Indian mobile, e.g. 9876543210."}
+        value={form.values.phone}
+        onChange={(e) => form.set("phone")(e.target.value)}
       />
       <Input
         label="Password"
@@ -45,6 +57,8 @@ export function RegisterForm() {
         required
         error={fields.password}
         hint={fields.password ? undefined : "At least 8 characters."}
+        value={form.values.password}
+        onChange={(e) => form.set("password")(e.target.value)}
       />
 
       {/* GAP-REG-02: affirmative, unticked DPDP consent before the account is created. */}

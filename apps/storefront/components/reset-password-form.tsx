@@ -3,12 +3,14 @@
 import { Button, Input } from "@thl/ui";
 import { useState, useTransition } from "react";
 import { resetPasswordAction } from "@/app/actions/auth";
+import { useFormValues } from "@/lib/use-form-values";
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
+  const { values, set } = useFormValues({ password: "" });
 
   function submit(formData: FormData) {
     setMessage(null);
@@ -45,6 +47,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
         required
         error={fields.password}
         hint={fields.password ? undefined : "At least 8 characters."}
+        value={values.password}
+        onChange={(e) => set("password")(e.target.value)}
       />
       {message ? (
         <p role="alert" className="font-sans text-body-sm text-error">

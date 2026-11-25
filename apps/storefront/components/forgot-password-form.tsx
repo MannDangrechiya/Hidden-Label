@@ -3,11 +3,13 @@
 import { Button, Input } from "@thl/ui";
 import { useState, useTransition } from "react";
 import { forgotPasswordAction } from "@/app/actions/auth";
+import { useFormValues } from "@/lib/use-form-values";
 
 export function ForgotPasswordForm() {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
+  const { values, set } = useFormValues({ email: "" });
 
   function submit(formData: FormData) {
     setMessage(null);
@@ -28,7 +30,15 @@ export function ForgotPasswordForm() {
 
   return (
     <form action={submit} className="flex flex-col gap-sp-3" noValidate>
-      <Input label="Email" name="email" type="email" autoComplete="email" required />
+      <Input
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        required
+        value={values.email}
+        onChange={(e) => set("email")(e.target.value)}
+      />
       {message ? (
         <p role="alert" className="font-sans text-body-sm text-error">
           {message}
