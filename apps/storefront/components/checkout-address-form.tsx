@@ -27,14 +27,25 @@ export function CheckoutAddressForm({
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
+  // React 19 resets uncontrolled inputs after a form action completes, so a server-side
+  // validation error used to wipe everything the customer had typed. Keeping the values in
+  // component state (controlled inputs) survives the action and re-renders.
+  const [values, setValues] = useState<Record<string, string>>({
+    first_name: defaultValues?.first_name ?? "",
+    last_name: defaultValues?.last_name ?? "",
+    address_1: defaultValues?.address_1 ?? "",
+    address_2: defaultValues?.address_2 ?? "",
+    landmark:
+      typeof defaultValues?.metadata?.landmark === "string" ? defaultValues.metadata.landmark : "",
+  });
+  const setValue = (name: string) => (value: string) =>
+    setValues((current) => ({ ...current, [name]: value }));
   const pincode = usePincodeLookup({
     postal_code: defaultValues?.postal_code,
     city: defaultValues?.city,
     province: defaultValues?.province,
   });
 
-  const landmark =
-    typeof defaultValues?.metadata?.landmark === "string" ? defaultValues.metadata.landmark : "";
   const addressType = defaultValues?.metadata?.address_type === "work" ? "work" : "home";
 
   function submit(formData: FormData) {
@@ -65,14 +76,29 @@ export function CheckoutAddressForm({
     <form action={submit} className="flex flex-col gap-sp-3" noValidate>
       <Input label="Email" name="email" type="email" defaultValue={defaultEmail} required error={fields.email} />
       <div className="grid grid-cols-2 gap-sp-3">
-        <Input label="First name" name="first_name" defaultValue={defaultValues?.first_name ?? ""} required error={fields.first_name} />
-        <Input label="Last name" name="last_name" defaultValue={defaultValues?.last_name ?? ""} required error={fields.last_name} />
+        <Input
+          label="First name"
+          name="first_name"
+          value={values.first_name}
+          onChange={(event) => setValue("first_name")(event.target.value)}
+          required
+          error={fields.first_name}
+        />
+        <Input
+          label="Last name"
+          name="last_name"
+          value={values.last_name}
+          onChange={(event) => setValue("last_name")(event.target.value)}
+          required
+          error={fields.last_name}
+        />
       </div>
       <Input
         label="Phone"
         name="phone"
         type="tel"
-        placeholder="+919876543210"
+        inputMode="tel"
+        placeholder="9876543210 or +919876543210"
         defaultValue={defaultValues?.phone ?? ""}
         required
         error={fields.phone}
@@ -83,7 +109,8 @@ export function CheckoutAddressForm({
         label="Flat / House / Office No."
         name="address_1"
         placeholder="Flat 402, Block B"
-        defaultValue={defaultValues?.address_1 ?? ""}
+        value={values.address_1}
+        onChange={(event) => setValue("address_1")(event.target.value)}
         required
         error={fields.address_1}
       />
@@ -91,7 +118,8 @@ export function CheckoutAddressForm({
         label="Building / Street / Locality"
         name="address_2"
         placeholder="The Orchid Residency, Sindhu Bhavan Road"
-        defaultValue={defaultValues?.address_2 ?? ""}
+        value={values.address_2}
+        onChange={(event) => setValue("address_2")(event.target.value)}
         required
         error={fields.address_2}
       />
@@ -99,7 +127,8 @@ export function CheckoutAddressForm({
         label="Landmark (optional)"
         name="landmark"
         placeholder="Opposite Taj Skyline"
-        defaultValue={landmark}
+        value={values.landmark}
+        onChange={(event) => setValue("landmark")(event.target.value)}
         error={fields.landmark}
       />
 

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+import { capturePaymentWorkflow } from "@medusajs/medusa/core-flows";
 import type { Knex } from "knex";
 import { recordWebhookEvent } from "../../../lib/webhook-tracking";
 
@@ -95,6 +96,26 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     return;
   }
 
+  // payment.captured reconciliation: the gateway captured the money, so the matching Medusa
+  // payment must be captured too — otherwise the order shows "Pending" forever, admin reports
+  // under-count sales, and refund eligibility checks misfire. Idempotent: capturePaymentWorkflow
+  // and the provider's own capturePayment gracefully handle already-captured payments.
+  let reconciled = false;
+  if (event.event === "payment.captured") {
+    try {
+      reconciled = await reconcileCapturedPayment(pg, req.scope, logger, entity);
+    } catch (error) {
+      logger.error(
+        `Razorpay webhook reconciliation failed for payment=${entity?.id ?? "n/a"}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  } else if (event.event === "payment.failed") {
+    // Audit only for now: a failed gateway attempt before checkout completion needs no order
+    // state change, and a session marked ERROR server-side already blocks order creation.
+  }
+
   // Audit event for newly verified webhook delivery
   await pg("audit_event").insert({
     actor_type: "webhook",
@@ -113,8 +134,67 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   });
 
   logger.info(
-    `Razorpay webhook verified and recorded: ${event.event ?? "unknown"} payment=${entity?.id ?? "n/a"} order=${entity?.order_id ?? "n/a"} status=${entity?.status ?? "n/a"}`,
+    `Razorpay webhook verified and recorded: ${event.event ?? "unknown"} payment=${entity?.id ?? "n/a"} order=${entity?.order_id ?? "n/a"} status=${entity?.status ?? "n/a"} reconciled=${reconciled}`,
   );
 
-  res.status(200).json({ received: true, duplicate: false, event: event.event ?? null });
+  res.status(200).json({ received: true, duplicate: false, event: event.event ?? null, reconciled });
+}
+
+/**
+ * Finds the Medusa payment matching a Razorpay payment and captures it.
+ *
+ * The session's `client_data` (written by the storefront's confirm action) or top-level session
+ * data carries the razorpay order/payment ids; the payment itself is the non-captured,
+ * non-canceled record on that payment collection.
+ */
+async function reconcileCapturedPayment(
+  pg: Knex,
+  scope: MedusaRequest["scope"],
+  logger: { info: (msg: string) => void; warn: (msg: string) => void; error: (msg: string) => void },
+  entity?: { id?: string; order_id?: string },
+): Promise<boolean> {
+  const razorpayPaymentId = entity?.id ?? null;
+  const razorpayOrderId = entity?.order_id ?? null;
+  if (!razorpayPaymentId && !razorpayOrderId) return false;
+
+  const session = (await pg("payment_session")
+    .whereNull("deleted_at")
+    .where((query) => {
+      if (razorpayPaymentId) {
+        query
+          .orWhereRaw("data->>'razorpay_payment_id' = ?", [razorpayPaymentId])
+          .orWhereRaw("data->'client'->>'razorpay_payment_id' = ?", [razorpayPaymentId]);
+      }
+      if (razorpayOrderId) {
+        query
+          .orWhereRaw("data->>'razorpay_order_id' = ?", [razorpayOrderId])
+          .orWhereRaw("data->'client'->>'razorpay_order_id' = ?", [razorpayOrderId]);
+      }
+    })
+    .orderBy("created_at", "desc")
+    .first("payment_collection_id")) as { payment_collection_id: string } | undefined;
+
+  if (!session?.payment_collection_id) {
+    logger.warn(
+      `Razorpay payment.captured could not be matched to a local payment: razorpay_payment_id=${razorpayPaymentId ?? "n/a"} order=${razorpayOrderId ?? "n/a"}`,
+    );
+    return false;
+  }
+
+  const payment = (await pg("payment")
+    .where({ payment_collection_id: session.payment_collection_id })
+    .whereNull("captured_at")
+    .whereNull("canceled_at")
+    .whereNull("deleted_at")
+    .orderBy("created_at", "desc")
+    .first("id", "captured_at")) as { id: string; captured_at: Date | null } | undefined;
+
+  if (!payment) {
+    // Already captured (or canceled) — nothing to do; still a successful reconciliation.
+    return true;
+  }
+
+  await capturePaymentWorkflow(scope).run({ input: { payment_id: payment.id } });
+  logger.info(`Razorpay payment.captured reconciled: medusa_payment=${payment.id}`);
+  return true;
 }

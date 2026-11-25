@@ -13,16 +13,46 @@ const password = z
   .min(8, "Password must be at least 8 characters.")
   .max(72, "Password must be 72 characters or fewer.");
 
+/**
+ * Accepts the phone formats real Indian customers type and normalises them to E.164:
+ *
+ *   9876543210 · +91 98765 43210 · 91-9876543210 · 09876543210 · +9198776543210
+ *
+ * The server remains the authority — anything that does not match a known shape is still
+ * rejected — but a 10-digit mobile is no longer bounced for missing a leading +91.
+ */
+export function normalizePhone(raw: string): string | null {
+  const value = raw.replace(/[\s\-().]/g, "");
+  if (/^\+[1-9]\d{7,14}$/.test(value)) return value;
+  if (/^0[6-9]\d{9}$/.test(value)) return `+91${value.slice(1)}`;
+  if (/^(\+?91)?[6-9]\d{9}$/.test(value)) return `+91${value.slice(-10)}`;
+  if (/^[1-9]\d{7,14}$/.test(value)) return `+${value}`;
+  return null;
+}
+
+const phoneErrorMessage = "Enter a valid mobile number, e.g. 9876543210 or +919876543210.";
+
+export const e164Phone = z
+  .string()
+  .trim()
+  .refine((value) => normalizePhone(value) !== null, { message: phoneErrorMessage })
+  .transform((value) => normalizePhone(value) as string);
+
+/** Optional E.164 phone: accepts an empty string as "not provided". */
+export const e164Pipe = z
+  .string()
+  .trim()
+  .refine((value) => value === "" || normalizePhone(value) !== null, { message: phoneErrorMessage })
+  .transform((value) => (value === "" ? "" : (normalizePhone(value) as string)));
+
 export const registerSchema = z.object({
   first_name: z.string().trim().min(1, "First name is required."),
   last_name: z.string().trim().min(1, "Last name is required."),
   email,
   phone: z
-    .string()
-    .trim()
-    .regex(/^\+[1-9]\d{7,14}$/, "Use E.164 format, for example +919876543210.")
+    .union([z.literal(""), e164Pipe])
     .optional()
-    .or(z.literal("")),
+    .transform((value) => value ?? ""),
   password,
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
@@ -58,10 +88,7 @@ export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
 export const addressSchema = z.object({
   first_name: z.string().trim().min(1, "First name is required."),
   last_name: z.string().trim().min(1, "Last name is required."),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\+[1-9]\d{7,14}$/, "Use E.164 format, for example +919876543210."),
+  phone: e164Phone,
   address_1: z.string().trim().min(1, "Address line 1 is required."),
   address_2: z.string().trim().optional().or(z.literal("")),
   city: z.string().trim().min(1, "City is required."),
@@ -81,11 +108,9 @@ export const profileSchema = z.object({
   first_name: z.string().trim().min(1, "First name is required."),
   last_name: z.string().trim().min(1, "Last name is required."),
   phone: z
-    .string()
-    .trim()
-    .regex(/^\+[1-9]\d{7,14}$/, "Use E.164 format, for example +919876543210.")
+    .union([z.literal(""), e164Pipe])
     .optional()
-    .or(z.literal("")),
+    .transform((value) => value ?? ""),
 });
 export type ProfileInput = z.infer<typeof profileSchema>;
 

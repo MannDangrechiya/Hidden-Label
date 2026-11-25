@@ -47,16 +47,17 @@ describe("Validation Schemas (@thl/shared)", () => {
       expect(result.success).toBe(false);
     });
 
-    it("rejects non-E.164 phone format", () => {
+    it("normalises a 10-digit Indian mobile to E.164", () => {
       const result = registerSchema.safeParse({
         first_name: "Sneaker",
         last_name: "Head",
         email: "user@example.com",
-        phone: "9876543210", // missing + and country code
+        phone: "9876543210", // the format real Indian customers actually type
         password: "securePassword123",
       });
-      expect(result.success).toBe(false);
-    });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.phone).toBe("+919876543210");
+    }, 10_000);
   });
 
   describe("loginSchema", () => {
