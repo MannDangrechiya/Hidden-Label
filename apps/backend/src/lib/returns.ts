@@ -217,8 +217,12 @@ export async function processReturnAction(
   // unknown location refuses the request instead of silently skipping the restock.
   let restockPlan: { locationId: string; lines: RestockLine[] } | null = null;
   if (action === "receive" && body.condition === "resellable") {
+    // `return_request_item.order_item_id` references `order_item` (the `orditem_...` row), whose
+    // `item_id` points at `order_line_item` — joining it straight to `order_line_item` never
+    // matched, so resellable returns were silently never restocked. See docs/BUILD_LOG.md.
     const rows = (await pg("return_request_item as rri")
-      .join("order_line_item as oli", "oli.id", "rri.order_item_id")
+      .join("order_item as oi", "oi.id", "rri.order_item_id")
+      .join("order_line_item as oli", "oli.id", "oi.item_id")
       .where("rri.return_request_id", request.id)
       .select("oli.variant_id as variant_id", "rri.quantity as quantity")) as {
       variant_id: string | null;
@@ -363,8 +367,10 @@ export async function processReturnAction(
           > | undefined)
         : undefined;
 
+      // Same order_item -> order_line_item indirection as the restock join above.
       const items = (await pg("return_request_item as rri")
-        .join("order_line_item as oli", "oli.id", "rri.order_item_id")
+        .join("order_item as oi", "oi.id", "rri.order_item_id")
+        .join("order_line_item as oli", "oli.id", "oi.item_id")
         .leftJoin("product as p", "p.id", "oli.product_id")
         .where("rri.return_request_id", request.id)
         .select(

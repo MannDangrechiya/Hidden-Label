@@ -158,8 +158,10 @@ export async function generateCreditNote(
       totalPaise: it.unitPricePaise * it.quantity,
     }));
   } else if (input.returnRequestId) {
+    // `rri.order_item_id` is an `order_item` id; its `item_id` is the `order_line_item` row.
     const rmaItems = await pg("return_request_item as rri")
-      .join("order_line_item as oli", "oli.id", "rri.order_item_id")
+      .join("order_item as oi", "oi.id", "rri.order_item_id")
+      .join("order_line_item as oli", "oli.id", "oi.item_id")
       .where("rri.return_request_id", input.returnRequestId)
       .select(
         "rri.order_item_id",

@@ -45,9 +45,36 @@ export interface ProductListResult {
 }
 
 const LIST_FIELDS =
-  "id,title,handle,status,thumbnail,created_at,updated_at,*categories,*variants,*variants.inventory_quantity";
+  "id,title,handle,status,thumbnail,created_at,updated_at,*categories,*variants";
 const DETAIL_FIELDS =
   "id,title,handle,subtitle,description,status,thumbnail,metadata,*variants,*variants.prices,*variants.options,*options,*options.values,*categories,*images";
+
+/**
+ * Medusa 2.x does not decorate variants with `inventory_quantity` on the admin
+ * /admin/products endpoints (only the store endpoints and GET /admin/product-variants
+ * compute it — see @medusajs/medusa api/utils/middlewares/products/variant-inventory-quantity).
+ * Fetch the quantities from the variants endpoint separately and merge them in, so the
+ * product list stock column and the detail variants table show real stock instead of 0/—.
+ */
+async function attachInventoryQuantity(products: AdminProduct[]): Promise<void> {
+  const variantIds = products.flatMap((p) => (p.variants ?? []).map((v) => v.id));
+  if (variantIds.length === 0) return;
+
+  const search = new URLSearchParams();
+  search.set("limit", String(variantIds.length));
+  search.set("fields", "id,inventory_quantity");
+  for (const id of variantIds) search.append("id[]", id);
+  const { variants } = await backendFetch<{
+    variants: { id: string; inventory_quantity?: number }[];
+  }>(`/admin/product-variants?${search.toString()}`);
+
+  const byId = new Map(variants.map((v) => [v.id, v.inventory_quantity ?? 0]));
+  for (const product of products) {
+    for (const variant of product.variants ?? []) {
+      variant.inventory_quantity = byId.get(variant.id);
+    }
+  }
+}
 
 export async function fetchProducts(params?: {
   limit?: number;
@@ -61,13 +88,16 @@ export async function fetchProducts(params?: {
   search.set("fields", LIST_FIELDS);
   if (params?.q) search.set("q", params.q);
   if (params?.status) for (const s of params.status) search.append("status[]", s);
-  return backendFetch<ProductListResult>(`/admin/products?${search.toString()}`);
+  const result = await backendFetch<ProductListResult>(`/admin/products?${search.toString()}`);
+  await attachInventoryQuantity(result.products);
+  return result;
 }
 
 export async function fetchProduct(id: string): Promise<AdminProduct> {
   const { product } = await backendFetch<{ product: AdminProduct }>(
     `/admin/products/${id}?fields=${encodeURIComponent(DETAIL_FIELDS)}`,
   );
+  await attachInventoryQuantity([product]);
   return product;
 }
 
