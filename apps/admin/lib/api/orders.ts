@@ -30,7 +30,7 @@ export interface OrderListResult {
 }
 
 const LIST_FIELDS =
-  "id,display_id,email,status,fulfillment_status,payment_status,currency_code,total,original_total,tax_total,created_at";
+  "id,display_id,email,status,fulfillment_status,payment_status,currency_code,total,original_total,tax_total,*shipping_address,created_at";
 
 export async function fetchOrders(params?: {
   limit?: number;
