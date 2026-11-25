@@ -10,6 +10,10 @@ export interface OrderListItem {
   payment_status: string;
   currency_code: string;
   total: number;
+  /** Invoice value before credit lines — orders fully covered by a credit line report total 0. */
+  original_total?: number | null;
+  /** Tax actually charged on the order (Medusa's tax-inclusive computation). */
+  tax_total?: number | null;
   created_at: string;
   shipping_address?: {
     province?: string | null;
@@ -26,7 +30,7 @@ export interface OrderListResult {
 }
 
 const LIST_FIELDS =
-  "id,display_id,email,status,fulfillment_status,payment_status,currency_code,total,created_at";
+  "id,display_id,email,status,fulfillment_status,payment_status,currency_code,total,original_total,tax_total,created_at";
 
 export async function fetchOrders(params?: {
   limit?: number;
