@@ -15,6 +15,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   const link = (await pg("order_cart")
     .where({ cart_id: cartId })
+    .whereNull("deleted_at")
     .first("order_id")) as { order_id: string } | undefined;
 
   if (!link?.order_id) {

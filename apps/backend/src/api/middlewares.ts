@@ -293,17 +293,56 @@ async function cartCompletePaymentOperationMiddleware(
 
   try {
     // 1. Authoritative check: has the cart already been completed into an order?
+    // The link table keeps soft-deleted rows from failed completions (the workflow
+    // compensates by deleting the order but the link row survives as a tombstone), so
+    // only a LIVE link whose order row still exists counts as completed. A tombstone
+    // whose order is gone must be purged, otherwise the workflow's own order_cart query
+    // sees it too and every future completion returns an empty {"type":"order"} — a
+    // permanently bricked checkout for that customer.
     const existingLink = (await pg("order_cart")
       .where({ cart_id: cartId })
+      .whereNull("deleted_at")
       .first("order_id")) as { order_id: string } | undefined;
+
+    const tombstones = await pg("order_cart")
+      .where({ cart_id: cartId })
+      .whereNotNull("deleted_at");
+
+    if (tombstones.length > 0) {
+      const deadLinks = [] as string[];
+      for (const tombstone of tombstones as { order_id: string; id: string }[]) {
+        const orderRow = await pg("order")
+          .where({ id: tombstone.order_id })
+          .first("id");
+        if (!orderRow) deadLinks.push(tombstone.id);
+      }
+      if (deadLinks.length > 0) {
+        // Only purges rows that are already soft-deleted AND whose order no longer
+        // exists — never touches a live link or a real order.
+        await pg("order_cart").whereIn("id", deadLinks).del();
+        logger.info(
+          `Purged ${deadLinks.length} stale order_cart tombstone(s) for cart ${cartId} — their orders were compensated away.`,
+        );
+      }
+    }
 
     if (existingLink?.order_id) {
       const existingOrder = await pg("order")
         .where({ id: existingLink.order_id })
+        .whereNull("deleted_at")
         .first("id", "display_id", "status", "currency_code", "created_at");
 
-      res.status(200).json({ type: "order", order: existingOrder });
-      return;
+      if (!existingOrder) {
+        // Live link but the order row is gone (partial compensation) — the cart is not
+        // actually completed; purge the dead link and let the workflow run fresh.
+        await pg("order_cart").where({ cart_id: cartId }).del();
+        logger.warn(
+          `order_cart link for cart ${cartId} pointed at a missing order ${existingLink.order_id}; link purged so checkout can retry.`,
+        );
+      } else {
+        res.status(200).json({ type: "order", order: existingOrder });
+        return;
+      }
     }
 
     // 2. Inspect payment session for this cart
