@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { randomBytes } from "node:crypto";
 import { requireRole } from "../../../../../lib/admin-auth";
 import { requestMeta, writeAudit } from "../../../../../lib/audit";
+import { stockedColumns } from "../../../../../lib/stock-adjustment";
 
 interface ReceiveItemInput {
   item_id: string; // purchase_order_item id
@@ -129,13 +130,14 @@ export async function POST(
 
       let currentStock = 0;
       if (!level) {
-        // Create initial level if missing
+        // Create initial level if missing — raw_stocked_quantity is set alongside the legacy
+        // column because Medusa's inventory service reads the bignum representation.
         const levelId = `il_${randomBytes(8).toString("hex")}`;
         await trx("inventory_level").insert({
           id: levelId,
           inventory_item_id: inventoryItemId,
           location_id: locationId,
-          stocked_quantity: qty,
+          ...stockedColumns(qty),
           reserved_quantity: 0,
           updated_at: now,
         });
@@ -145,7 +147,7 @@ export async function POST(
         await trx("inventory_level")
           .where({ id: level.id })
           .update({
-            stocked_quantity: currentStock,
+            ...stockedColumns(currentStock),
             updated_at: now,
           });
       }

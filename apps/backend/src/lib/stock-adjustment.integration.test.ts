@@ -83,4 +83,19 @@ describe("Concurrent stock adjustments (BUG-05)", () => {
     expect(zero.ok).toBe(false);
     if (!zero.ok) expect(zero.status).toBe(400);
   }, 30_000);
+
+  it("keeps raw_stocked_quantity in sync with stocked_quantity (checkout availability)", async () => {
+    const outcome = await adjustStock(
+      iso.db,
+      { inventoryItemId: ITEM, locationId: LOCATION, delta: 5, reason: "count_correction" },
+      { actorId: "user_test" },
+    );
+    expect(outcome.ok).toBe(true);
+
+    const level = await iso.db("inventory_level").where({ id: "il_test" }).first();
+    // Medusa's inventory service reads the bignum `raw_*` representation; the legacy column is
+    // what custom writers and the stock ledger read. Both must agree after every adjustment.
+    expect(level.raw_stocked_quantity?.value).toBe(String(Number(level.stocked_quantity)));
+    expect(Number(level.stocked_quantity)).toBe(55);
+  }, 30_000);
 });

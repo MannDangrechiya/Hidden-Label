@@ -25,6 +25,7 @@ import {
   fetchProducts,
   fetchWishlist,
   fetchProductReviews,
+  fetchStock,
   isVariantAvailable,
   knownStock,
   MedusaError,
@@ -48,7 +49,11 @@ export async function generateMetadata({ params }: PageProps) {
   }
 }
 
-function sizesFor(product: StoreProduct, resaleVariants?: VariantResaleData[]): SizeOption[] {
+function sizesFor(
+  product: StoreProduct,
+  stockMap: Record<string, { available: number }>,
+  resaleVariants?: VariantResaleData[],
+): SizeOption[] {
   // The store API does not guarantee variant order; sizes are shown numerically (UK 7 → UK 10).
   const ordered = [...(product.variants ?? [])].sort((a, b) =>
     String(a.title ?? "").localeCompare(String(b.title ?? ""), undefined, { numeric: true }),
@@ -62,11 +67,17 @@ function sizesFor(product: StoreProduct, resaleVariants?: VariantResaleData[]): 
   return ordered.map((variant) => {
     const rv = resaleVariants?.find((v) => v.variant_id === variant.id);
     const ask = rv?.lowest_ask ?? variant.calculated_price?.calculated_amount ?? null;
+    // Real availability wins when /store/catalog/stock answered for this variant: it already
+    // nets reservations out of stock, which the store product API alone cannot express
+    // (isVariantAvailable treats unknown inventory as selectable). When the stock read fails,
+    // fall back to the store API heuristic — the cart remains the final authority.
+    const stock = stockMap[variant.id];
+    const quantity = typeof stock?.available === "number" ? stock.available : knownStock(variant);
     return {
       variantId: variant.id,
       label: variant.title ?? variant.sku ?? "One size",
-      available: isVariantAvailable(variant),
-      quantity: knownStock(variant),
+      available: typeof stock?.available === "number" ? stock.available > 0 : isVariantAvailable(variant),
+      quantity: quantity,
       lowestAsk: ask,
       highestBid: rv?.highest_bid ?? null,
       isLowestPriceInRun: ask !== null && minAsk !== null && ask === minAsk,
@@ -108,9 +119,16 @@ export default async function ProductPage({ params }: PageProps) {
   if (!product) notFound();
 
   const resaleData = resaleOn ? await fetchResaleProductIndex(handle).catch(() => null) : null;
-  const sizes = sizesFor(product, resaleData?.variants);
+  // Real per-variant availability (stocked minus reserved) so sold-out sizes are disabled on the
+  // PDP instead of failing only at add-to-cart with a backend error.
+  const stockMap = await fetchStock((product.variants ?? []).map((v) => v.id)).catch(
+    () => ({}) as Record<string, { available: number }>,
+  );
+  const sizes = sizesFor(product, stockMap, resaleData?.variants);
   const bespokeEnabled = isApparelProduct(product);
-  const firstAvailable = (product.variants ?? []).find(isVariantAvailable);
+  const firstAvailable = (product.variants ?? []).find(
+    (v) => sizes.find((s) => s.variantId === v.id)?.available ?? false,
+  );
   const amount = firstAvailable?.calculated_price?.calculated_amount ?? null;
   const brand = typeof product.metadata?.brand === "string" ? product.metadata.brand : null;
   const soldOut = sizes.length > 0 && sizes.every((size) => !size.available);

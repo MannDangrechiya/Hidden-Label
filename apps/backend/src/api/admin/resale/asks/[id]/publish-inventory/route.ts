@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { randomBytes } from "node:crypto";
 import { requireRole } from "../../../../../../lib/admin-auth";
 import { requestMeta, writeAudit } from "../../../../../../lib/audit";
+import { stockedColumns } from "../../../../../../lib/stock-adjustment";
 
 interface PublishBody {
   location_id?: string;
@@ -63,7 +64,7 @@ export async function POST(
         id: `il_${randomBytes(8).toString("hex")}`,
         inventory_item_id: inventoryItemId,
         location_id: locationId,
-        stocked_quantity: 1,
+        ...stockedColumns(1),
         reserved_quantity: 0,
         updated_at: now,
       });
@@ -73,7 +74,7 @@ export async function POST(
       await trx("inventory_level")
         .where({ id: level.id })
         .update({
-          stocked_quantity: updatedStock,
+          ...stockedColumns(updatedStock),
           updated_at: now,
         });
     }

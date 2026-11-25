@@ -28,6 +28,25 @@ export interface AdjustStockAudit {
   reference?: string | null;
 }
 
+/**
+ * Value for the inventory module's bignum columns (`raw_stocked_quantity`, etc.).
+ *
+ * Medusa's inventory service computes `available_quantity` from the raw bignum representation,
+ * NOT from the legacy bigint columns. Custom writers that update only `stocked_quantity` leave
+ * the two representations out of sync: the admin sees the new number, checkout still enforces
+ * the old one (a real defect that made freshly restocked sizes fail add-to-cart). Every custom
+ * write to stocked quantity MUST go through `stockedColumns` so both stay identical.
+ */
+export function stockedColumns(quantity: number): {
+  stocked_quantity: number;
+  raw_stocked_quantity: { value: string; precision: number };
+} {
+  return {
+    stocked_quantity: quantity,
+    raw_stocked_quantity: { value: String(quantity), precision: 20 },
+  };
+}
+
 export type AdjustStockOutcome =
   | {
       ok: true;
@@ -109,7 +128,7 @@ export async function applyStockDelta(
 
   const [row] = await trx("inventory_level")
     .where({ id: level.id })
-    .update({ stocked_quantity: after, updated_at: new Date() })
+    .update({ ...stockedColumns(after), updated_at: new Date() })
     .returning("*");
 
   await writeAudit(trx, {

@@ -61,6 +61,8 @@ const SCHEMA_STATEMENTS = [
      location_id text not null,
      stocked_quantity integer not null default 0,
      reserved_quantity integer not null default 0,
+     raw_stocked_quantity jsonb null,
+     raw_reserved_quantity jsonb null,
      updated_at timestamptz not null default now()
    )`,
   `create table audit_event (
