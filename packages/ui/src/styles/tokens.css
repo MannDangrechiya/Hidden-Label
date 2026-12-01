@@ -166,6 +166,14 @@
     font-family: var(--font-sans);
   }
 
+  /* WCAG 2.4.7: keyboard focus must always be visible. Inputs elsewhere replace the outline
+     with a border, which is too faint to be a focus indicator, so give every interactive
+     element a visible ring unless a component opts out with its own focus style. */
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
   /* MOBILE-06: while the product page's pinned quick-buy bar is shown, the document needs equal
      bottom clearance or the footer's final rows sit permanently behind it. Mobile-only, matching
      the bar's own md:hidden visibility. */

@@ -33,7 +33,9 @@ export function WishlistButton({ variantId, initialSaved }: { variantId: string;
       >
         {saved ? "Saved" : "Save"}
       </button>
-      {message ? <p className="font-sans text-body-sm text-error">{message}</p> : null}
+      {message ? (
+        <p role="alert" className="font-sans text-body-sm text-error">{message}</p>
+      ) : null}
     </div>
   );
 }

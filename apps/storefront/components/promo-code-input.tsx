@@ -18,7 +18,10 @@ export function PromoCodeInput({ promotions = [] }: PromoCodeInputProps) {
 
   return (
     <div className="flex flex-col gap-2 py-3 border-t border-line">
-      <span className="font-mono text-label-caps uppercase text-muted">Promo Code / Voucher</span>
+      {/* A real label, not a span — screen readers must announce the field. */}
+      <label htmlFor="promo-code" className="font-mono text-label-caps uppercase text-muted">
+        Promo Code / Voucher
+      </label>
 
       {activePromos.length > 0 ? (
         <div className="flex flex-col gap-2">
@@ -45,9 +48,11 @@ export function PromoCodeInput({ promotions = [] }: PromoCodeInputProps) {
         <form action={applyAction} className="flex gap-2">
           <input
             type="text"
+            id="promo-code"
             name="code"
             placeholder="ENTER CODE"
             required
+            aria-describedby={applyState && !applyState.ok ? "promo-code-error" : undefined}
             className="min-w-0 flex-1 border border-line bg-surface px-3 py-2 font-mono text-xs uppercase placeholder:text-muted focus:border-ink focus:outline-none"
           />
           <button
@@ -61,10 +66,12 @@ export function PromoCodeInput({ promotions = [] }: PromoCodeInputProps) {
       )}
 
       {applyState && !applyState.ok && (
-        <p className="font-sans text-xs text-error">{applyState.message}</p>
+        <p id="promo-code-error" role="alert" className="font-sans text-xs text-error">
+          {applyState.message}
+        </p>
       )}
       {removeState && !removeState.ok && (
-        <p className="font-sans text-xs text-error">{removeState.message}</p>
+        <p role="alert" className="font-sans text-xs text-error">{removeState.message}</p>
       )}
     </div>
   );

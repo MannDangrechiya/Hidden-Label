@@ -49,9 +49,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
     >
       <body className="flex min-h-screen flex-col bg-canvas text-on-surface antialiased">
+        {/* WCAG 2.4.1: keyboard users reach the content without tabbing through the ticker
+            and the full header. Visually hidden until focused. */}
+        <a
+          href="#main-content"
+          className="absolute left-4 top-4 z-[100] -translate-y-24 bg-ink px-4 py-2 font-mono text-label-caps uppercase text-white focus:translate-y-0"
+        >
+          Skip to content
+        </a>
         <MarketTicker />
         <SiteHeader />
-        <div className="flex-1">{children}</div>
+        <main id="main-content" className="flex-1">
+          {children}
+        </main>
         <SiteFooter />
         {AI_LAYER_ENABLED ? <StyleConcierge /> : null}
       </body>

@@ -120,7 +120,7 @@ export function SearchOverlay() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search products, brands, SKUs"
-                className="w-full bg-transparent px-4 py-4 font-sans text-body-md text-ink outline-none placeholder:text-muted"
+                className="w-full bg-transparent px-4 py-4 font-sans text-body-md text-ink placeholder:text-muted focus:border-b focus:border-ink focus:outline-none"
                 aria-label="Search query"
               />
               {AI_LAYER_ENABLED ? (

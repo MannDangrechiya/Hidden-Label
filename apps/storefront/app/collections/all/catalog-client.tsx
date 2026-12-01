@@ -532,7 +532,7 @@ export function CatalogClient({
             </div>
 
             {addError ? (
-              <p className="mt-3 font-sans text-xs text-negative">{addError}</p>
+              <p role="alert" className="mt-3 font-sans text-xs text-error">{addError}</p>
             ) : null}
 
             {addSuccess ? (

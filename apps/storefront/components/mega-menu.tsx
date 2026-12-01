@@ -56,8 +56,11 @@ export function MegaMenu({ categories, brands }: { categories: StoreCategoryNode
       </button>
 
       {open ? (
+        // A panel of plain links — not an interactive menu widget, so no role=menu (SRs would
+        // announce a menu with no menuitems and expect arrow-key handling). A labelled group
+        // is the honest pattern for a hover disclosure panel.
         <div
-          role="menu"
+          role="group"
           aria-label="Shop by category"
           className="absolute left-1/2 top-full z-40 mt-3 w-[min(90vw,720px)] -translate-x-1/2 border border-ink bg-white p-sp-4 shadow-lg"
         >
