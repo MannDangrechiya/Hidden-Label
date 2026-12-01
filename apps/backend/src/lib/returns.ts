@@ -217,9 +217,12 @@ export async function processReturnAction(
   // unknown location refuses the request instead of silently skipping the restock.
   let restockPlan: { locationId: string; lines: RestockLine[] } | null = null;
   if (action === "receive" && body.condition === "resellable") {
-    // `return_request_item.order_item_id` references `order_item` (the `orditem_...` row), whose
-    // `item_id` points at `order_line_item` — joining it straight to `order_line_item` never
-    // matched, so resellable returns were silently never restocked. See docs/BUILD_LOG.md.
+    // D1: `return_request_item.order_item_id` stores Medusa's `order_item` ids
+    // (`orditem_...`, written by the storefront return route), not `order_line_item` ids. The
+    // variant lives on the order line the order item points at via `item_id`, so the join is
+    // two hops: return_request_item → order_item → order_line_item. Joining the line item
+    // directly on `order_item_id` resolved `variant_id` to null and every resellable receive
+    // silently restocked nothing. See docs/BUILD_LOG.md.
     const rows = (await pg("return_request_item as rri")
       .join("order_item as oi", "oi.id", "rri.order_item_id")
       .join("order_line_item as oli", "oli.id", "oi.item_id")
@@ -367,7 +370,7 @@ export async function processReturnAction(
           > | undefined)
         : undefined;
 
-      // Same order_item -> order_line_item indirection as the restock join above.
+      // Same two-hop order_item -> order_line_item indirection as the restock plan above; the RMA stores an order_item id.
       const items = (await pg("return_request_item as rri")
         .join("order_item as oi", "oi.id", "rri.order_item_id")
         .join("order_line_item as oli", "oli.id", "oi.item_id")
