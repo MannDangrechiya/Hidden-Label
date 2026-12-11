@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
+import middlewares, {
   aiLayerEnabled,
   aiLayerGateMiddleware,
   fitStudioEnabled,
@@ -67,6 +67,14 @@ describe("feature gates at the API boundary", () => {
       const { next, run } = harness(resaleGateMiddleware);
       await run();
       expect(next).toHaveBeenCalledTimes(1);
+    });
+
+    it("registers the public recent-activity order feed behind the resale gate", () => {
+      const { routes } = middlewares as unknown as {
+        routes: Array<{ matcher: string; middlewares?: unknown[] }>;
+      };
+      const route = routes.find((entry) => entry.matcher === "/store/resale/recent-activity*");
+      expect(route?.middlewares).toContain(resaleGateMiddleware);
     });
 
     it("prefers the backend-only ENABLE_RESALE flag over the NEXT_PUBLIC fallback", () => {

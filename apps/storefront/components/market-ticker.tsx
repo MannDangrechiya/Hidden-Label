@@ -1,3 +1,4 @@
+import { resaleEnabled } from "@/lib/feature-flags";
 import { fetchRecentActivity } from "@/lib/medusa";
 import { MarketTickerRotator } from "@/components/market-ticker-rotator";
 
@@ -9,7 +10,9 @@ import { MarketTickerRotator } from "@/components/market-ticker-rotator";
  * Guaranteed" claim is also removed — see docs/BUILD_LOG.md for the full list of fixes.
  */
 export async function MarketTicker() {
-  const activity = await fetchRecentActivity().catch(() => []);
+  // The activity feed is real recent order lines, a resale-programme surface: it is neither
+  // fetched nor rendered unless resale is enabled. The static strip below always renders.
+  const activity = resaleEnabled() ? await fetchRecentActivity().catch(() => []) : [];
 
   return (
     <div className="border-b border-ink/20 bg-ink px-4 py-2 text-surface overflow-hidden">

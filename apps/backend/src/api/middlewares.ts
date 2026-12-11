@@ -564,6 +564,12 @@ export default defineMiddlewares({
       matcher: "/store/resale/products*",
       middlewares: [resaleGateMiddleware],
     },
+    // The "Recent Activity" feed exposes real recent order lines (product, size, price, time) to
+    // anonymous callers; it is a resale-programme surface, so it follows the same gate.
+    {
+      matcher: "/store/resale/recent-activity*",
+      middlewares: [resaleGateMiddleware],
+    },
     {
       matcher: "/admin/resale*",
       middlewares: [resaleGateMiddleware],
