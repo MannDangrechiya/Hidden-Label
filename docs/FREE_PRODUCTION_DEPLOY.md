@@ -56,15 +56,27 @@ Start PostgreSQL, Redis, Backend, and Caddy HTTPS:
 docker compose -f deploy/docker-compose.oci-backend.yml --env-file .env.production up -d --build
 ```
 
-Run database migrations, seed, tax, and payment setup:
+Run database migrations, then the one-time production bootstrap. (`seed.ts` is the demo seed — it
+refuses to run in production, so do **not** use it here.) The bootstrap creates the INR region, GST
+tax setup, sales channel, storefront publishable key, stock location, shipping options and your first
+admin owner — no demo products or customers. Choose your own admin password (12+ characters) and do
+not save it in any file:
 
 ```bash
 docker compose -f deploy/docker-compose.oci-backend.yml exec backend pnpm --filter @thl/backend exec medusa db:migrate
-docker compose -f deploy/docker-compose.oci-backend.yml exec backend pnpm --filter @thl/backend exec medusa exec ./src/scripts/seed.ts
-docker compose -f deploy/docker-compose.oci-backend.yml exec backend pnpm --filter @thl/backend exec medusa exec ./src/scripts/setup-tax.ts
+docker compose -f deploy/docker-compose.oci-backend.yml exec \
+  -e BOOTSTRAP_ADMIN_EMAIL=owner@yourdomain.com -e BOOTSTRAP_ADMIN_PASSWORD='<your-strong-password>' \
+  backend pnpm --filter @thl/backend exec medusa exec ./src/scripts/bootstrap-production.ts
 docker compose -f deploy/docker-compose.oci-backend.yml exec backend pnpm --filter @thl/backend exec medusa exec ./src/scripts/setup-payments.ts
-docker compose -f deploy/docker-compose.oci-backend.yml exec backend pnpm --filter @thl/backend exec medusa user -e admin@yourdomain.com -p "YourStrongPassword"
 ```
+
+The bootstrap prints `MEDUSA_PUBLISHABLE_KEY=pk_...` — copy it into the storefront and admin env
+(Step 3). It is safe to re-run. Then add your real products, brands and policy pages in the admin.
+
+> **Media uploads:** production requires Cloudflare R2 (or any S3-compatible bucket). The backend
+> refuses to start without `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
+> and an https `S3_PUBLIC_BASE_URL`. For R2 use `S3_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com`
+> and `S3_REGION=auto`. Without this, uploaded product images would get `localhost` URLs.
 
 Verify health: `curl https://api.yourdomain.com/healthz`
 
@@ -82,6 +94,8 @@ Create **two** Vercel projects from the same GitHub repository:
      - `MEDUSA_PUBLISHABLE_KEY` / `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` (from Step 2 seed/admin)
      - `NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_live_...`
      - `S3_PUBLIC_BASE_URL=https://cdn.yourdomain.com`
+     - `NEXT_PUBLIC_SITE_URL=https://yourdomain.com`
+     - `NEXT_PUBLIC_ALLOW_INDEXING=true` (production only — this is what lets Google index the site; leave it unset on previews)
      - `NEXT_PUBLIC_IMAGE_HOSTS=cdn.yourdomain.com,yourdomain.com,api.yourdomain.com`
 
 2. **Admin Project:**

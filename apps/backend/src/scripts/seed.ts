@@ -560,6 +560,19 @@ export default async function seed({ container }: ExecArgs) {
     throw new Error("Refusing to seed a production database.");
   }
 
+  // The seeded admin owner needs a password. The well-known local-development default is only
+  // used against a local database; any other database must supply SEED_ADMIN_PASSWORD. A real
+  // deployment should use `bootstrap-production.ts` instead of this demo seed.
+  const isLocalDatabase = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.DATABASE_URL ?? "");
+  const seedAdminPassword =
+    process.env.SEED_ADMIN_PASSWORD ?? (isLocalDatabase ? "AdminOwner!2026" : undefined);
+  if (!seedAdminPassword) {
+    throw new Error(
+      "Refusing to seed a non-local database with the built-in admin password. " +
+        "Set SEED_ADMIN_PASSWORD, or use bootstrap-production.ts for a real deployment.",
+    );
+  }
+
   const salesChannelService = container.resolve(Modules.SALES_CHANNEL);
   const regionService = container.resolve(Modules.REGION);
   const apiKeyService = container.resolve(Modules.API_KEY);
@@ -1057,7 +1070,7 @@ export default async function seed({ container }: ExecArgs) {
   // login route uses, then created with an explicit owner role in metadata. Idempotent: any
   // existing user with this email is left exactly as it is.
   const ADMIN_EMAIL = "admin@thehiddenlabel.com";
-  const ADMIN_PASSWORD = "AdminOwner!2026";
+  const ADMIN_PASSWORD = seedAdminPassword;
   const existingAdmin = await pg("user").where({ email: ADMIN_EMAIL }).first("id", "metadata");
   if (existingAdmin) {
     logger.info(`admin owner already present: ${ADMIN_EMAIL} (${existingAdmin.id})`);

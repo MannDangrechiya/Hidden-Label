@@ -183,7 +183,10 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --bui
 
 # 4. Initialize database schema & baseline data
 docker compose -f docker-compose.prod.yml exec backend pnpm db:migrate
-docker compose -f docker-compose.prod.yml exec backend pnpm db:seed
+# Production bootstrap (db:seed is the demo seed and refuses to run in production):
+docker compose -f docker-compose.prod.yml exec \
+  -e BOOTSTRAP_ADMIN_EMAIL=owner@yourdomain.com -e BOOTSTRAP_ADMIN_PASSWORD='<strong-password>' \
+  backend pnpm --filter @thl/backend exec medusa exec ./src/scripts/bootstrap-production.ts
 ```
 
 #### Option B: Standalone Node.js & PM2 Staging

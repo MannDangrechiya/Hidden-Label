@@ -22,7 +22,7 @@ export default async function ProductsPage({
 
   let result;
   let canWrite = false;
-  let stockByProduct = new Map<string, number>();
+  const stockByProduct = new Map<string, number>();
   try {
     // Variant stock is not expandable through /admin/products fields, so the list reads the
     // inventory levels endpoint and aggregates `available` per product (A-06's source).

@@ -121,6 +121,20 @@ export function validateProductionEnv(env: Record<string, string | undefined>): 
     });
   }
 
+  // Uploaded product media must live in object storage. Medusa's local file provider writes into
+  // the container's disk (lost on redeploy) and issues localhost URLs, so it is not allowed here.
+  for (const name of ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_PUBLIC_BASE_URL"]) {
+    const value = env[name];
+    if (!value) {
+      issues.push({ variable: name, problem: "is required in production (object storage for uploaded media)" });
+    } else if (value.startsWith("PROD_")) {
+      issues.push({ variable: name, problem: "contains unconfigured template placeholder" });
+    }
+  }
+  if (env.S3_PUBLIC_BASE_URL && !isHttpsOrigin(env.S3_PUBLIC_BASE_URL)) {
+    issues.push({ variable: "S3_PUBLIC_BASE_URL", problem: "must be an https URL in production" });
+  }
+
   if (env.SHIPROCKET_PASSWORD && env.SHIPROCKET_PASSWORD === "PROD_SHIPROCKET_PASSWORD") {
     issues.push({
       variable: "SHIPROCKET_PASSWORD",

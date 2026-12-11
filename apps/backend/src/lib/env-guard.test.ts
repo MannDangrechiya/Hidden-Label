@@ -16,6 +16,11 @@ const validEnv = {
   MEDUSA_COOKIE_SECRET: STRONG_B,
   STOREFRONT_ORIGIN: "https://thehiddenlabel.com",
   ADMIN_ORIGIN: "https://admin.thehiddenlabel.com",
+  S3_ENDPOINT: "https://acct.r2.cloudflarestorage.com",
+  S3_BUCKET: "media",
+  S3_ACCESS_KEY_ID: "key-id",
+  S3_SECRET_ACCESS_KEY: "key-secret",
+  S3_PUBLIC_BASE_URL: "https://cdn.thehiddenlabel.com",
 } as Record<string, string | undefined>;
 
 function variables(env: Record<string, string | undefined>): string[] {
@@ -89,6 +94,12 @@ describe("Production configuration assertions (GAP-116, SEC-12)", () => {
 
   it("rejects a missing database url", () => {
     expect(variables({ ...validEnv, DATABASE_URL: undefined })).toContain("DATABASE_URL");
+  });
+
+  it("requires object storage for uploads in production", () => {
+    expect(variables({ ...validEnv, S3_BUCKET: undefined })).toContain("S3_BUCKET");
+    expect(variables({ ...validEnv, S3_ACCESS_KEY_ID: "PROD_S3_ACCESS_KEY" })).toContain("S3_ACCESS_KEY_ID");
+    expect(variables({ ...validEnv, S3_PUBLIC_BASE_URL: "http://cdn.example.com" })).toContain("S3_PUBLIC_BASE_URL");
   });
 
   it("rejects OTP_DEV_ECHO in production", () => {

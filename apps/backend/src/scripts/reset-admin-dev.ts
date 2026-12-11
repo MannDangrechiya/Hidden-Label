@@ -1,4 +1,4 @@
-import { ExecArgs } from "@medusajs/framework/types";
+import type { ExecArgs } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 
 /**
@@ -6,6 +6,10 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
  * password. Never run on production.
  */
 export default async function resetAdminDev({ container }: ExecArgs) {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to create a dev admin with a known password in production.");
+  }
+
   const auth = container.resolve(Modules.AUTH) as unknown as {
     register: (...args: unknown[]) => Promise<unknown>;
   };
@@ -19,7 +23,7 @@ export default async function resetAdminDev({ container }: ExecArgs) {
   const email = "admin.dev@thehiddenlabel.test";
   const password = "AdminJourney2026!";
 
-  const existing = await pg.raw(`select id from \"user\" where email = '${email}'`);
+  const existing = await pg.raw(`select id from "user" where email = '${email}'`);
   if (existing.rows.length > 0) {
     const adminId = String(existing.rows[0].id);
     await pg.raw(`delete from auth_identity where app_metadata->>'user_id' = '${adminId}'`);

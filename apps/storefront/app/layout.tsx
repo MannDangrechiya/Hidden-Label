@@ -30,10 +30,15 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
+// Search indexing is opt-in: it stays off (noindex) until NEXT_PUBLIC_ALLOW_INDEXING=true is set
+// at build time, so a staging or preview deployment is never indexed by accident.
+const ALLOW_INDEXING = process.env.NEXT_PUBLIC_ALLOW_INDEXING === "true";
+
 export const metadata: Metadata = {
+  metadataBase: process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL) : undefined,
   title: { default: "The Hidden Label", template: "%s · The Hidden Label" },
   description: "Curated multi-brand footwear and apparel — The Hidden Label.",
-  robots: { index: false, follow: false },
+  robots: ALLOW_INDEXING ? { index: true, follow: true } : { index: false, follow: false },
 };
 
 // D2/D7: the concierge chat is not yet backed by a real LLM — until

@@ -1,4 +1,3 @@
-import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createIsolatedDatabase, type IsolatedDatabase } from "../../test/integration-db";
 import { linkProductBrand } from "./product-brand-link";

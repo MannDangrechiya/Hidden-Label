@@ -19,6 +19,50 @@ const JWT_SECRET = process.env.MEDUSA_JWT_SECRET ?? (IS_PRODUCTION ? "" : "local
 const COOKIE_SECRET =
   process.env.MEDUSA_COOKIE_SECRET ?? (IS_PRODUCTION ? "" : "local_dev_cookie_secret");
 
+// Uploaded media: S3-compatible object storage (Cloudflare R2, AWS S3, ...) whenever configured —
+// always in production (env-guard requires it). Development without S3 falls back to Medusa's
+// local file provider, which serves files from this process at /static.
+const S3_CONFIGURED = Boolean(
+  process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY && process.env.S3_ENDPOINT,
+);
+
+const FILE_MODULE = S3_CONFIGURED
+  ? {
+      resolve: "@medusajs/medusa/file",
+      options: {
+        providers: [
+          {
+            resolve: "@medusajs/file-s3",
+            id: "s3",
+            options: {
+              file_url: process.env.S3_PUBLIC_BASE_URL,
+              access_key_id: process.env.S3_ACCESS_KEY_ID,
+              secret_access_key: process.env.S3_SECRET_ACCESS_KEY,
+              // Cloudflare R2 uses the pseudo-region "auto".
+              region: process.env.S3_REGION || "auto",
+              bucket: process.env.S3_BUCKET,
+              endpoint: process.env.S3_ENDPOINT,
+              additional_client_config: { forcePathStyle: true },
+            },
+          },
+        ],
+      },
+    }
+  : {
+      resolve: "@medusajs/medusa/file",
+      options: {
+        providers: [
+          {
+            resolve: "@medusajs/file-local",
+            id: "local",
+            options: {
+              backend_url: `${process.env.MEDUSA_BACKEND_URL ?? "http://localhost:9000"}/static`,
+            },
+          },
+        ],
+      },
+    };
+
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
@@ -59,6 +103,7 @@ module.exports = defineConfig({
     backendUrl: process.env.MEDUSA_BACKEND_URL ?? "http://localhost:9000",
   },
   modules: [
+    FILE_MODULE,
     // Project-owned tables: brand, CMS, wishlist, OTP, returns, shipments and the audit log.
     { resolve: "./src/modules/thl" },
     // Payment module: prepaid only. `pp_system_default` is Medusa's built-in provider and is
